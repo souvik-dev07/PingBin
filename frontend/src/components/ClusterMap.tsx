@@ -44,14 +44,16 @@ export const ClusterMap: React.FC<ClusterMapProps> = ({
       // Add Zoom control at bottom right
       L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-      L.tileLayer(
-        'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-        {
-          attribution:
-            '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-          maxZoom: 19,
-        }
-      ).addTo(map);
+      const cartoApiKey = import.meta.env.VITE_CARTO_API_FOR_MAPS?.trim();
+      const cartoTileUrl = cartoApiKey
+        ? `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?api_key=${encodeURIComponent(cartoApiKey)}`
+        : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+
+      L.tileLayer(cartoTileUrl, {
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+        maxZoom: 19,
+      }).addTo(map);
 
       const markersGroup = L.layerGroup().addTo(map);
       markersGroupRef.current = markersGroup;

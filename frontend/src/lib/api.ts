@@ -19,6 +19,11 @@ export function getApiUrl(): string {
   if (envUrl && typeof envUrl === 'string' && envUrl.trim() !== '') {
     return envUrl.trim().replace(/\/+$/, '');
   }
+  if (import.meta.env.PROD) {
+    console.error(
+      'Missing VITE_API_URL in production environment. API requests may fail.'
+    );
+  }
   return 'http://localhost:8000';
 }
 

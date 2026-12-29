@@ -35,7 +35,11 @@ class Settings(BaseSettings):
     # Thresholds
     WORKER_SEARCH_RADIUS_KM: float = 10.0
     VENDOR_LOCAL_RADIUS_KM: float = 15.0
+    INTAKE_TIMEOUT_SECONDS: int = 300
     TEST_MODE_SECONDS: bool = False
+
+    # Security
+    ADMIN_API_KEY: str = ""
 
     # Twilio WhatsApp
     TWILIO_ACCOUNT_SID: str = ""

@@ -59,7 +59,7 @@ jobs:
           cp src/config.py package_1/ 2>/dev/null || true
           cp -r src/utils package_1/ 2>/dev/null || true
           uv export --format requirements-txt --no-hashes --no-emit-project --no-dev > requirements.txt
-          uv pip install -r requirements.txt --target package_1/
+          uv pip install -r requirements.txt --target package_1/ --python-platform x86_64-manylinux2014 --python-version 3.13
           cd package_1 && zip -q -r ../lambda_1.zip .
           
       - name: Package Lambda 2 (processor)
@@ -71,7 +71,7 @@ jobs:
           cp -r src/utils package_2/ 2>/dev/null || true
           cp -r ../modules package_2/ 2>/dev/null || true
           uv export --format requirements-txt --no-hashes --no-emit-project --no-dev > requirements.txt
-          uv pip install -r requirements.txt --target package_2/
+          uv pip install -r requirements.txt --target package_2/ --python-platform x86_64-manylinux2014 --python-version 3.13
           cd package_2 && zip -q -r ../lambda_2.zip .
           
       - name: Configure AWS Credentials

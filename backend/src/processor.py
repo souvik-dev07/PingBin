@@ -145,7 +145,9 @@ def handle_photo(msg: dict) -> str:
     citizen_phone = msg.get("sender_phone", "")
 
     # Check for active intake
-    active_report, is_timed_out = find_active_intake_by_phone(citizen_phone, timeout_seconds=150)
+    active_report, is_timed_out = find_active_intake_by_phone(
+        citizen_phone, timeout_seconds=settings.INTAKE_TIMEOUT_SECONDS
+    )
     if is_timed_out and citizen_phone:
         send_whatsapp(
             citizen_phone,

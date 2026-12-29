@@ -92,10 +92,9 @@ Resources:
           - X-Api-Key
           - X-Amz-Security-Token
         AllowOrigins:
-          - 'https://ping-bin-qorc.vercel.app'
+          - !Ref FrontendUrl
           - 'http://localhost:5173'
           - 'http://localhost:3000'
-          - '*'
 
   # -------------------------------------------------------------
   # SQS Message Queue
@@ -157,7 +156,9 @@ Resources:
             - Effect: Allow
               Action:
                 - bedrock:InvokeModel
-              Resource: '*'
+              Resource:
+                - !Sub 'arn:aws:bedrock:${AWS::Region}::foundation-model/*'
+                - !Sub 'arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*'
       Events:
         SQSEvent:
           Type: SQS

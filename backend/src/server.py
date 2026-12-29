@@ -30,7 +30,6 @@ if settings.FRONTEND_URL and settings.FRONTEND_URL.strip():
     clean_origin = settings.FRONTEND_URL.strip().rstrip("/")
     if clean_origin not in cors_origins:
         cors_origins.append(clean_origin)
-cors_origins.append("*")
 
 app.add_middleware(
     CORSMiddleware,
@@ -41,8 +40,6 @@ app.add_middleware(
 )
 
 IMAGES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../images"))
-if not os.path.isdir(IMAGES_DIR):
-    IMAGES_DIR = "/home/swyra/projects/garbage-collector/images"
 
 if os.path.isdir(IMAGES_DIR):
     app.mount("/images", StaticFiles(directory=IMAGES_DIR), name="images")
@@ -121,27 +118,28 @@ async def twilio_webhook(request: Request, background_tasks: BackgroundTasks):
     # Execute Lambda 1 handler (<500ms)
     res = webhook_receiver.lambda_handler(event)
 
-    # Queue background task for local dev processing without blocking webhook response
-    try:
-        parsed = parse_qs(body_str)
-        sender = parsed.get("From", [""])[0].replace("whatsapp:", "").strip()
-        media_url = parsed.get("MediaUrl0", [None])[0]
-        lat = parsed.get("Latitude", [None])[0]
-        lng = parsed.get("Longitude", [None])[0]
-        body_text = parsed.get("Body", [""])[0]
+    # Queue background task for local dev processing only when webhook is accepted
+    if res.get("statusCode", 200) == 200:
+        try:
+            parsed = parse_qs(body_str)
+            sender = parsed.get("From", [""])[0].replace("whatsapp:", "").strip()
+            media_url = parsed.get("MediaUrl0", [None])[0]
+            lat = parsed.get("Latitude", [None])[0]
+            lng = parsed.get("Longitude", [None])[0]
+            body_text = parsed.get("Body", [""])[0]
 
-        msg_type = "photo" if media_url else ("location" if lat and lng else "text")
-        dev_msg = {
-            "sender_phone": sender,
-            "message_type": msg_type,
-            "media_url": media_url,
-            "latitude": float(lat) if lat else None,
-            "longitude": float(lng) if lng else None,
-            "body_text": body_text.strip(),
-        }
-        background_tasks.add_task(process_message_async, dev_msg)
-    except Exception as e:
-        logger.warning(f"Failed to queue local async processor: {e}")
+            msg_type = "photo" if media_url else ("location" if lat and lng else "text")
+            dev_msg = {
+                "sender_phone": sender,
+                "message_type": msg_type,
+                "media_url": media_url,
+                "latitude": float(lat) if lat else None,
+                "longitude": float(lng) if lng else None,
+                "body_text": body_text.strip(),
+            }
+            background_tasks.add_task(process_message_async, dev_msg)
+        except Exception as e:
+            logger.warning(f"Failed to queue local async processor: {e}")
 
     return Response(
         content=res.get("body", "<Response></Response>"),
@@ -345,6 +343,8 @@ def assign_report_warehouse_endpoint(report_id: str, payload: dict[str, Any]):
 @app.post("/reports/prune-test-data")
 def prune_test_data_endpoint():
     """Prune excessive synthetic test data, purge test vendors, reset workers, and keep a clean database."""
+    if settings.ENV.strip().lower() == "production":
+        return JSONResponse(status_code=403, content={"error": "Disabled in production"})
     from utils.dynamo import reports_table, workers_table, vendors_table, warehouses_table, seed_warehouses_if_empty, _DEFAULT_WAREHOUSES
     try:
         # Clean reports: purge stuck/failed test reports and keep only top recent reports
@@ -421,6 +421,8 @@ def prune_test_data_endpoint():
 @app.post("/dev/reset-workers")
 def reset_workers_endpoint():
     """Dev-only: reset all workers to 'free' status so tests don't starve each other."""
+    if settings.ENV.strip().lower() == "production":
+        return JSONResponse(status_code=403, content={"error": "Disabled in production"})
     from utils.dynamo import workers_table
     if not workers_table:
         return JSONResponse(status_code=500, content={"error": "workers_table not available"})
