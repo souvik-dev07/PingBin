@@ -68,6 +68,7 @@ jobs:
           mkdir -p package_2
           cp src/processor.py package_2/
           cp src/config.py package_2/ 2>/dev/null || true
+          cp -r src/handlers package_2/ 2>/dev/null || true
           cp -r src/utils package_2/ 2>/dev/null || true
           cp -r ../modules package_2/ 2>/dev/null || true
           uv export --format requirements-txt --no-hashes --no-emit-project --no-dev > requirements.txt
@@ -81,11 +82,53 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ap-south-1
           
-      - name: Deploy Lambdas
+      - name: Check & Deploy Lambdas
         run: |
           cd backend
-          aws lambda update-function-code --function-name pingbin-webhook-receiver --zip-file fileb://lambda_1.zip
-          aws lambda update-function-code --function-name pingbin-processor --zip-file fileb://lambda_2.zip
+          echo "Discovering Lambda functions in ap-south-1..."
+          ALL_FUNCS=$(aws lambda list-functions --query 'Functions[].FunctionName' --output text)
+          echo "Available functions: $ALL_FUNCS"
+
+          deploy_if_exists() {
+            local default_name="$1"
+            local pattern="$2"
+            local zip_file="$3"
+            local target=""
+
+            if aws lambda get-function --function-name "$default_name" >/dev/null 2>&1; then
+              target="$default_name"
+            else
+              for fn in $ALL_FUNCS; do
+                if echo "$fn" | grep -qiE "$pattern"; then
+                  target="$fn"
+                  break
+                fi
+              done
+            fi
+
+            if [ -n "$target" ]; then
+              echo "Deploying $zip_file to Lambda function: $target"
+              aws lambda update-function-code --function-name "$target" --zip-file "fileb://$zip_file"
+              aws lambda wait function-updated --function-name "$target"
+              return 0
+            else
+              echo "::warning::Lambda function not found for $default_name (pattern: $pattern) — skipping."
+              return 1
+            fi
+          }
+
+          DEPLOYED=0
+          if deploy_if_exists "pingbin-webhook-receiver" "webhook" "lambda_1.zip"; then
+            DEPLOYED=$((DEPLOYED + 1))
+          fi
+          if deploy_if_exists "pingbin-processor" "processor" "lambda_2.zip"; then
+            DEPLOYED=$((DEPLOYED + 1))
+          fi
+
+          if [ "$DEPLOYED" -eq 0 ]; then
+            echo "::error::No matching PingBin Lambda functions found in ap-south-1!"
+            exit 1
+          fi
 
   deploy-frontend:
     needs: test-and-benchmark

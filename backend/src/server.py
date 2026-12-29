@@ -39,7 +39,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-IMAGES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../images"))
+IMAGES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../images"))
 
 if os.path.isdir(IMAGES_DIR):
     app.mount("/images", StaticFiles(directory=IMAGES_DIR), name="images")

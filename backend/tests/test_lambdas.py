@@ -28,7 +28,9 @@ def mock_env(monkeypatch):
 
 
 @patch('webhook_receiver.sqs_client')
-def test_webhook_receiver(mock_sqs):
+def test_webhook_receiver(mock_sqs, monkeypatch):
+    import webhook_receiver
+    monkeypatch.setattr(webhook_receiver.settings, "ENV", "dev")
     body_data = {
         'From': 'whatsapp:+919876543210',
         'Body': 'Hello',
@@ -53,6 +55,22 @@ def test_webhook_receiver(mock_sqs):
     assert sent_msg['sender_phone'] == '+919876543210'
     assert sent_msg['message_type'] == 'text'
     assert sent_msg['body_text'] == 'Hello'
+
+
+@patch('webhook_receiver.sqs_client')
+def test_webhook_receiver_rejects_invalid_signature_in_prod(mock_sqs, monkeypatch):
+    import webhook_receiver
+    monkeypatch.setattr(webhook_receiver.settings, "ENV", "production")
+    monkeypatch.setattr(webhook_receiver.settings, "TWILIO_AUTH_TOKEN", "test_token")
+    event = {
+        'httpMethod': 'POST',
+        'resource': '/webhook',
+        'headers': {'host': 'example.com'},
+        'body': urllib.parse.urlencode({'From': 'whatsapp:+919876543210', 'Body': 'Hi'}),
+    }
+    response = webhook_handler(event, None)
+    assert response['statusCode'] == 403
+    mock_sqs.send_message.assert_not_called()
 
 @patch('processor.get_active_reports')
 def test_processor_api_gateway_get(mock_get_active_reports):
