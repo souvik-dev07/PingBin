@@ -5,6 +5,7 @@
  * Centralizes endpoint URLs, timeouts, headers, and error handling.
  */
 
+import { toast } from 'sonner';
 import type {
   ReportItem,
   WorkerItem,
@@ -34,6 +35,8 @@ const API_BASE = getApiUrl();
 export interface ApiFetchOptions extends RequestInit {
   /** Timeout in milliseconds. Defaults to 25s (or 5s for fast health checks). */
   timeoutMs?: number;
+  /** Suppress automatic error toast (e.g. background health probes). */
+  silent?: boolean;
 }
 
 export class ApiError extends Error {
@@ -52,7 +55,7 @@ export async function apiFetch<T>(
   path: string,
   options: ApiFetchOptions = {},
 ): Promise<T> {
-  const { timeoutMs = 25_000, ...fetchOpts } = options;
+  const { timeoutMs = 25_000, silent = false, ...fetchOpts } = options;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -78,10 +81,22 @@ export async function apiFetch<T>(
         body = await res.text();
       }
       const errMsg =
-        typeof body === 'object' && body !== null && 'detail' in body
-          ? String((body as { detail: unknown }).detail)
+        typeof body === 'object' && body !== null
+          ? 'error' in body
+            ? String((body as { error: unknown }).error)
+            : 'detail' in body
+              ? String((body as { detail: unknown }).detail)
+              : 'message' in body
+                ? String((body as { message: unknown }).message)
+                : `HTTP ${res.status}: ${res.statusText || 'Request failed'}`
           : `HTTP ${res.status}: ${res.statusText || 'Request failed'}`;
 
+      if (!silent) {
+        toast.error('API Error', {
+          id: `api-err-${cleanPath}`,
+          description: errMsg,
+        });
+      }
       throw new ApiError(errMsg, res.status, body);
     }
 
@@ -96,9 +111,22 @@ export async function apiFetch<T>(
       throw err;
     }
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new ApiError(`Request timed out after ${timeoutMs / 1000}s`, 408);
+      const timeoutMsg = `Request timed out after ${timeoutMs / 1000}s`;
+      if (!silent) {
+        toast.error('Request Timeout', {
+          id: `api-err-${cleanPath}`,
+          description: timeoutMsg,
+        });
+      }
+      throw new ApiError(timeoutMsg, 408);
     }
     const message = err instanceof Error ? err.message : 'Network error';
+    if (!silent) {
+      toast.error('Network Error', {
+        id: `api-err-${cleanPath}`,
+        description: message,
+      });
+    }
     throw new ApiError(message, 0);
   } finally {
     clearTimeout(timeout);
@@ -111,6 +139,7 @@ export async function apiFetch<T>(
 export async function checkHealth(): Promise<{ status: string; service?: string; version?: string }> {
   return apiFetch<{ status: string; service?: string; version?: string }>('/health', {
     timeoutMs: 5_000,
+    silent: true,
   });
 }
 
