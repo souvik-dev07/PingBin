@@ -45,13 +45,15 @@ export const ClusterMap: React.FC<ClusterMapProps> = ({
       L.control.zoom({ position: 'bottomright' }).addTo(map);
 
       const cartoApiKey = import.meta.env.VITE_CARTO_API_FOR_MAPS?.trim();
-      const cartoTileUrl = cartoApiKey
+      const tileUrl = cartoApiKey
         ? `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?api_key=${encodeURIComponent(cartoApiKey)}`
-        : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+        : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+      const tileAttribution = cartoApiKey
+        ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        : '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
-      L.tileLayer(cartoTileUrl, {
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      L.tileLayer(tileUrl, {
+        attribution: tileAttribution,
         maxZoom: 19,
       }).addTo(map);
 
